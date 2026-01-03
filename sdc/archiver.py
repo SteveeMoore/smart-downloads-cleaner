@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import List
 
 from .utils import safe_move, ensure_dir, progress_bar
-
+from .organizer import categorize
 
 @dataclass
 class ArchiveStats:
@@ -18,7 +18,6 @@ class ArchiveStats:
     def __post_init__(self):
         if self.actions is None:
             self.actions = []
-
 
 def archive_target_dir(root: str, archive_dir: str, layout: str) -> str:
     base = os.path.join(root, archive_dir)
@@ -47,6 +46,7 @@ def archive_files_and_dirs(
     older_than_days: int,
     include_top_level_dirs: bool,
     dry_run: bool,
+    rules: dict,
 ) -> ArchiveStats:
     st = ArchiveStats()
     dst = archive_target_dir(root, archive_dir, layout)
@@ -57,10 +57,14 @@ def archive_files_and_dirs(
         try:
             if is_older_than(fp, older_than_days):
                 size = os.path.getsize(fp)
+                category = categorize(fp, rules)
+                dst_dir = os.path.join(dst, category)
+
                 if dry_run:
-                    st.actions.append(f"[DRY-RUN] MOVE {fp} -> {dst}/")
+                    st.actions.append(f"[DRY-RUN] MOVE {fp} -> {dst_dir}/")
                 else:
-                    safe_move(fp, dst)
+                    safe_move(fp, dst_dir)
+
                 st.moved_files += 1
                 st.moved_bytes += size
         except Exception as e:
@@ -70,24 +74,26 @@ def archive_files_and_dirs(
 
     # dirs as units
     if include_top_level_dirs:
+        projects_dir = os.path.join(dst, "Folders")
         total_dirs = len(top_level_dirs)
         for i, dp in enumerate(top_level_dirs, 1):
             try:
                 if is_older_than(dp, older_than_days):
                     if dry_run:
-                        st.actions.append(f"[DRY-RUN] MOVE DIR {dp} -> {dst}/")
+                        st.actions.append(f"[DRY-RUN] MOVE DIR {dp} -> {projects_dir}/")
                     else:
-                        # move directory as whole
-                        ensure_dir(dst)
+                        ensure_dir(projects_dir)
                         name = os.path.basename(dp.rstrip(os.sep))
-                        target = os.path.join(dst, name)
-                        # avoid collision by suffix
+                        target = os.path.join(projects_dir, name)
+
                         if os.path.exists(target):
                             k = 1
                             while os.path.exists(f"{target}_{k}"):
                                 k += 1
                             target = f"{target}_{k}"
+
                         os.rename(dp, target)
+
                     st.moved_dirs += 1
             except Exception as e:
                 st.errors += 1

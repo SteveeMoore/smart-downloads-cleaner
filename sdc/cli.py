@@ -100,24 +100,32 @@ def main():
     # refresh scan lists after organize (files may have moved)
     # For simplicity: rescan top-level only if not recursive; if recursive, keep as-is.
     if cfg.mode in ("archive", "all") and cfg.archive.enabled:
-        # if not recursive, rescan to reflect new file positions in root
-        if not cfg.scan.recursive:
-            scan_res = scan_downloads(
-                path=cfg.path,
-                recursive=False,
-                exclude_dirs=cfg.scan.exclude_dirs,
-                exclude_extensions=cfg.scan.exclude_extensions,
-            )
+        scan_res = scan_downloads(
+            path=cfg.path,
+            recursive=False,
+            exclude_dirs=cfg.scan.exclude_dirs,
+            exclude_extensions=cfg.scan.exclude_extensions,
+        )
+
+        managed_dir_names = list(cfg.organize.rules.keys())  # Images, Docs, Archives, ...
+        managed_files = scan_managed_dirs(
+            root=scan_res.root,
+            managed_dirs=managed_dir_names,
+            exclude_extensions=cfg.scan.exclude_extensions,
+        )
+
+        files_for_archive = sorted(set(scan_res.files + managed_files))
 
         archive_stats = archive_files_and_dirs(
             root=scan_res.root,
-            files=scan_res.files,
+            files=files_for_archive,
             top_level_dirs=scan_res.top_level_dirs,
             archive_dir=cfg.archive.archive_dir,
             layout=cfg.archive.layout,
             older_than_days=cfg.archive.older_than_days,
             include_top_level_dirs=cfg.archive.include_top_level_dirs,
             dry_run=cfg.dry_run,
+            rules=cfg.organize.rules,
         )
 
     if cfg.mode in ("dedupe", "all") and cfg.dedupe.enabled:

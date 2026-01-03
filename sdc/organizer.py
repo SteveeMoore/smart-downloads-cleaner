@@ -22,7 +22,7 @@ def categorize(path: str, rules: Dict[str, List[str]]) -> Optional[str]:
     for category, exts in rules.items():
         if ext in {e.lower() for e in exts}:
             return category
-    return None
+    return "Other"
 
 
 def organize_files(
